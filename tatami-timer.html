@@ -1,0 +1,1082 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Tatami Timer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #0b2519;
+    --bg-deep: #071a12;
+    --surface: #123324;
+    --surface-2: #16402c;
+    --line: #2a4f3b;
+    --ink: #eee7d8;
+    --ink-dim: #a9bfae;
+    --red: #c8402b;
+    --red-dim: #7a2c22;
+    --blue: #2f6fbd;
+    --blue-dim: #22456f;
+    --gold: #d8a93d;
+    --font-display: 'JetBrains Mono', monospace;
+    --font-body: 'Manrope', sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(circle at 15% 0%, rgba(216,169,61,0.06), transparent 45%),
+      radial-gradient(circle at 100% 100%, rgba(47,111,189,0.08), transparent 50%),
+      var(--bg);
+    color:var(--ink);
+    font-family:var(--font-body);
+    min-height:100vh;
+    -webkit-font-smoothing:antialiased;
+    padding:20px 14px 60px;
+  }
+  .wrap{max-width:640px;margin:0 auto;}
+
+  /* ---------- Header ---------- */
+  header{display:flex;align-items:center;gap:12px;margin-bottom:18px;}
+  .mark{
+    width:38px;height:38px;border-radius:9px;flex:none;
+    background:
+      linear-gradient(135deg, var(--red) 0%, var(--red) 49%, var(--blue) 51%, var(--blue) 100%);
+    position:relative;
+    box-shadow:0 2px 0 rgba(0,0,0,0.25);
+  }
+  .mark::after{
+    content:"";position:absolute;inset:6px;border:2px solid rgba(11,37,25,0.85);border-radius:5px;
+  }
+  h1{font-family:var(--font-display);font-weight:800;font-size:19px;letter-spacing:0.5px;margin:0;}
+  header p{margin:1px 0 0;font-size:12px;color:var(--ink-dim);letter-spacing:0.3px;}
+
+  /* ---------- Mode tabs ---------- */
+  .tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:14px;scrollbar-width:none;}
+  .tabs::-webkit-scrollbar{display:none;}
+  .tab{
+    flex:none;font-family:var(--font-body);font-weight:700;font-size:12.5px;
+    padding:9px 13px;border-radius:20px;border:1px solid var(--line);
+    background:var(--surface);color:var(--ink-dim);cursor:pointer;
+    white-space:nowrap;transition:all .15s ease;
+  }
+  .tab.active{background:var(--gold);color:#26200c;border-color:var(--gold);}
+
+  /* ---------- Panels ---------- */
+  .card{
+    background:var(--surface);border:1px solid var(--line);border-radius:16px;
+    padding:16px;margin-bottom:14px;
+  }
+  .card h2{font-size:13px;text-transform:uppercase;letter-spacing:1px;color:var(--ink-dim);margin:0 0 12px;font-weight:700;}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .field{display:flex;flex-direction:column;gap:5px;}
+  .field.span2{grid-column:1/-1;}
+  label{font-size:11.5px;color:var(--ink-dim);font-weight:600;}
+  input[type=number], select, input[type=text]{
+    background:var(--bg-deep);border:1px solid var(--line);color:var(--ink);
+    border-radius:9px;padding:9px 10px;font-family:var(--font-body);font-size:14px;font-weight:600;
+    width:100%;
+  }
+  input[type=number]:focus, select:focus, input[type=text]:focus{outline:2px solid var(--gold);outline-offset:1px;}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
+  .checkline{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink-dim);font-weight:600;}
+  .checkline input{width:16px;height:16px;accent-color:var(--gold);}
+
+  .btn{
+    font-family:var(--font-body);font-weight:700;font-size:13px;border-radius:10px;
+    border:1px solid var(--line);background:var(--surface-2);color:var(--ink);
+    padding:10px 14px;cursor:pointer;transition:transform .08s ease;
+  }
+  .btn:active{transform:scale(0.97);}
+  .btn.primary{background:var(--gold);color:#26200c;border-color:var(--gold);}
+  .btn.ghost{background:transparent;}
+  .btn.small{padding:6px 10px;font-size:12px;border-radius:8px;}
+  .btn:disabled{opacity:0.4;cursor:not-allowed;}
+
+  /* ---------- Preset bar ---------- */
+  .presetbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
+  .presetbar select{flex:1;min-width:140px;}
+  .preset-list{display:flex;flex-direction:column;gap:6px;margin-top:10px;}
+  .preset-row{display:flex;align-items:center;gap:8px;background:var(--bg-deep);border:1px solid var(--line);border-radius:9px;padding:7px 10px;}
+  .preset-row .name{flex:1;font-size:13px;font-weight:700;}
+  .preset-row .tag{font-size:10.5px;color:var(--ink-dim);text-transform:uppercase;letter-spacing:0.5px;}
+
+  /* ---------- Timer display ---------- */
+  .timer-card{
+    background:radial-gradient(circle at 50% 0%, var(--surface-2), var(--bg-deep) 75%);
+    border:1px solid var(--line);border-radius:22px;padding:22px 16px 18px;
+    text-align:center;margin-bottom:14px;
+  }
+  .phase-pill{
+    display:inline-block;font-family:var(--font-display);font-weight:700;font-size:12px;
+    letter-spacing:2px;padding:6px 16px;border-radius:20px;text-transform:uppercase;
+    background:var(--surface);border:1px solid var(--line);color:var(--ink-dim);margin-bottom:14px;
+  }
+  .phase-pill.work{background:var(--red-dim);color:#ffd9d0;border-color:var(--red);}
+  .phase-pill.rest{background:var(--blue-dim);color:#d3e6ff;border-color:var(--blue);}
+  .phase-pill.prepare{background:#4a3c14;color:#ffe9b0;border-color:var(--gold);}
+  .phase-pill.done{background:#204a33;color:#c9f5da;border-color:#3fae72;}
+
+  .ring-wrap{position:relative;width:230px;height:230px;margin:0 auto 12px;}
+  .ring-bg{
+    width:100%;height:100%;border-radius:50%;
+    background: conic-gradient(var(--ring-color, var(--gold)) calc(var(--pct,0)*1%), rgba(255,255,255,0.06) 0);
+    display:flex;align-items:center;justify-content:center;
+    transition:background 0.15s linear;
+  }
+  .ring-inner{
+    width:82%;height:82%;border-radius:50%;background:var(--bg-deep);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    border:1px solid var(--line);
+  }
+  .big-time{font-family:var(--font-display);font-weight:800;font-size:52px;letter-spacing:1px;line-height:1;}
+  .sub-label{font-size:12px;color:var(--ink-dim);margin-top:6px;font-weight:600;max-width:170px;}
+
+  .meta-row{display:flex;justify-content:center;gap:22px;font-size:12.5px;color:var(--ink-dim);margin-bottom:16px;font-weight:600;}
+  .meta-row b{color:var(--ink);font-weight:800;}
+
+  .controls{display:flex;gap:10px;justify-content:center;}
+  .controls .btn{min-width:56px;}
+  .btn.play{background:var(--red);border-color:var(--red);color:#fff;padding:12px 26px;font-size:14px;}
+  .btn.play.paused{background:var(--gold);border-color:var(--gold);color:#26200c;}
+
+  /* ---------- Sequence preview ---------- */
+  .seq-list{max-height:220px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;}
+  .seq-item{
+    display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:9px;
+    background:var(--bg-deep);border:1px solid var(--line);font-size:12.5px;font-weight:600;
+  }
+  .seq-item .dot{width:9px;height:9px;border-radius:50%;flex:none;}
+  .seq-item.work .dot{background:var(--red);}
+  .seq-item.rest .dot{background:var(--blue);}
+  .seq-item.prepare .dot{background:var(--gold);}
+  .seq-item .lbl{flex:1;color:var(--ink-dim);}
+  .seq-item .dur{font-family:var(--font-display);color:var(--ink);}
+  .seq-item.current{border-color:var(--gold);background:rgba(216,169,61,0.08);}
+  .seq-item.current .lbl{color:var(--ink);}
+
+  /* ---------- custom builder ---------- */
+  .custom-row{display:grid;grid-template-columns:1fr 70px 90px auto;gap:6px;align-items:center;margin-bottom:6px;}
+  .custom-row select{padding:7px 6px;font-size:12px;}
+  .custom-row input{padding:7px 6px;font-size:12px;}
+  .iconbtn{background:var(--surface-2);border:1px solid var(--line);color:var(--ink-dim);border-radius:7px;padding:6px 9px;cursor:pointer;font-size:13px;}
+
+  .hint{font-size:11.5px;color:var(--ink-dim);line-height:1.5;margin-top:8px;}
+  footer{text-align:center;font-size:11px;color:var(--ink-dim);margin-top:24px;opacity:0.7;}
+
+  /* ---------- Big / distance view ---------- */
+  .big-view{
+    position:fixed;inset:0;z-index:9999;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    background:var(--bg-deep);
+    transition:background-color 0.2s ease;
+    padding:20px;text-align:center;
+  }
+  .big-view.hidden{display:none;}
+  .big-view.phase-work{background:var(--red-dim);}
+  .big-view.phase-rest{background:var(--blue-dim);}
+  .big-view.phase-prepare{background:#4a3c14;}
+  .big-view.phase-done{background:#153f2a;}
+  .big-view.flash{animation:bvflash 0.55s ease-in-out infinite;}
+  @keyframes bvflash{
+    0%,100%{filter:brightness(1);}
+    50%{filter:brightness(1.55);}
+  }
+  .bv-exit{
+    position:absolute;top:18px;right:18px;
+    width:44px;height:44px;border-radius:50%;
+    background:rgba(0,0,0,0.35);border:1px solid rgba(255,255,255,0.25);
+    color:#fff;font-size:18px;cursor:pointer;
+  }
+  .bv-rotate-hint{
+    position:absolute;top:18px;left:18px;font-size:12px;color:rgba(255,255,255,0.75);
+    font-weight:700;letter-spacing:0.5px;
+  }
+  @media (orientation: landscape){ .bv-rotate-hint{ display:none; } }
+  .bv-phase{
+    font-family:var(--font-display);font-weight:800;letter-spacing:6px;
+    font-size:clamp(20px, 5vw, 46px);color:rgba(255,255,255,0.9);
+    text-transform:uppercase;margin-bottom:2vh;
+  }
+  .bv-time{
+    font-family:var(--font-display);font-weight:800;color:#fff;line-height:1;
+    font-size:clamp(80px, 30vw, 320px);
+    text-shadow:0 6px 30px rgba(0,0,0,0.35);
+  }
+  @media (orientation: landscape){
+    .bv-time{ font-size:clamp(100px, 26vw, 380px); }
+  }
+  .bv-sub{
+    font-size:clamp(14px, 2.4vw, 26px);color:rgba(255,255,255,0.85);font-weight:700;
+    margin-top:2vh;max-width:90vw;
+  }
+  .bv-meta{
+    font-size:clamp(11px, 1.6vw, 18px);color:rgba(255,255,255,0.6);font-weight:600;
+    margin-top:1.5vh;letter-spacing:0.5px;
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    .ring-bg{transition:none;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="mark" aria-hidden="true"></div>
+    <div>
+      <h1>TATAMI TIMER</h1>
+      <p>Cronometro di allenamento con segnali sonori — angolo rosso / angolo blu</p>
+    </div>
+  </header>
+
+  <div class="tabs" id="tabs"></div>
+
+  <!-- CONFIG CARD -->
+  <div class="card" id="configCard"></div>
+
+  <!-- PRESETS -->
+  <div class="card">
+    <h2>Preset salvati</h2>
+    <div class="presetbar">
+      <input type="text" id="presetName" placeholder="Nome preset (es. Circuito lunedì)">
+      <button class="btn" id="savePresetBtn">Salva</button>
+    </div>
+    <div class="preset-list" id="presetList"></div>
+  </div>
+
+  <!-- TIMER -->
+  <div class="timer-card">
+    <div class="phase-pill" id="phasePill">PRONTO</div>
+    <div class="ring-wrap">
+      <div class="ring-bg" id="ringBg">
+        <div class="ring-inner">
+          <div class="big-time" id="bigTime">00:00</div>
+          <div class="sub-label" id="subLabel">Genera una sequenza per iniziare</div>
+        </div>
+      </div>
+    </div>
+    <div class="meta-row">
+      <div>Step <b id="stepInfo">0/0</b></div>
+      <div>Prossimo <b id="nextInfo">—</b></div>
+    </div>
+    <div class="controls">
+      <button class="btn" id="prevBtn" title="Step precedente">⟲</button>
+      <button class="btn play" id="playBtn" disabled>Avvia</button>
+      <button class="btn" id="nextBtn" title="Step successivo">⟳</button>
+      <button class="btn ghost" id="resetBtn">Reset</button>
+    </div>
+    <div class="row" style="justify-content:center;margin-top:10px;">
+      <button class="btn small" id="bigViewBtn">⛶ Vista a distanza</button>
+    </div>
+  </div>
+
+  <!-- SEQUENCE PREVIEW -->
+  <div class="card">
+    <h2>Sequenza (<span id="seqCount">0</span> step · <span id="seqTotal">00:00</span> totali)</h2>
+    <div class="seq-list" id="seqList"><div class="hint">Nessuna sequenza generata.</div></div>
+  </div>
+
+  <!-- FULLSCREEN DISTANCE VIEW -->
+  <div class="big-view hidden" id="bigView">
+    <button class="bv-exit" id="exitBigViewBtn" aria-label="Chiudi vista a distanza">✕</button>
+    <div class="bv-rotate-hint" id="bvRotateHint">↻ Ruota il telefono in orizzontale</div>
+    <div class="bv-phase" id="bvPhase">PRONTO</div>
+    <div class="bv-time" id="bvTime">00:00</div>
+    <div class="bv-sub" id="bvSub">Genera una sequenza per iniziare</div>
+    <div class="bv-meta" id="bvMeta">Step 0/0 · Prossimo —</div>
+  </div>
+
+  <footer>Suoni generati in tempo reale — nessun file audio esterno. Funziona offline dopo il primo caricamento del font.</footer>
+</div>
+
+<script>
+/* ============================================================
+   AUDIO ENGINE
+============================================================ */
+let audioCtx = null;
+let masterGain = null;
+let compressor = null;
+
+function ensureAudio(){
+  if(!audioCtx){
+    audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+    masterGain = audioCtx.createGain();
+    masterGain.gain.value = 1.0;
+    compressor = audioCtx.createDynamicsCompressor();
+    compressor.threshold.setValueAtTime(-10, audioCtx.currentTime);
+    compressor.knee.setValueAtTime(18, audioCtx.currentTime);
+    compressor.ratio.setValueAtTime(9, audioCtx.currentTime);
+    compressor.attack.setValueAtTime(0.002, audioCtx.currentTime);
+    compressor.release.setValueAtTime(0.3, audioCtx.currentTime);
+    masterGain.connect(compressor);
+    compressor.connect(audioCtx.destination);
+  }
+  if(audioCtx.state === 'suspended') audioCtx.resume();
+}
+function tone(freq, dur, type='sine', vol=0.28, delay=0){
+  if(!audioCtx) return;
+  const t0 = audioCtx.currentTime + delay;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.value = freq;
+  gain.gain.setValueAtTime(0.0001, t0);
+  gain.gain.linearRampToValueAtTime(vol, t0 + 0.01);
+  gain.gain.exponentialRampToValueAtTime(0.0008, t0 + dur);
+  osc.connect(gain).connect(masterGain);
+  osc.start(t0);
+  osc.stop(t0 + dur + 0.03);
+}
+function noiseBurst(dur, vol, delay){
+  if(!audioCtx) return;
+  const t0 = audioCtx.currentTime + delay;
+  const bufferSize = Math.max(1, Math.floor(audioCtx.sampleRate * dur));
+  const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for(let i=0;i<bufferSize;i++){
+    data[i] = (Math.random()*2 - 1) * Math.pow(1 - i/bufferSize, 2);
+  }
+  const src = audioCtx.createBufferSource();
+  src.buffer = buffer;
+  const filter = audioCtx.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.frequency.value = 2200;
+  filter.Q.value = 0.7;
+  const gain = audioCtx.createGain();
+  gain.gain.setValueAtTime(vol, t0);
+  gain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+  src.connect(filter).connect(gain).connect(masterGain);
+  src.start(t0);
+  src.stop(t0 + dur + 0.02);
+}
+/* Synthesized referee whistle: bright square-wave tone with a fast "trill" (like the pea
+   inside a real whistle) plus a layer of filtered breath noise — cuts through easily at a distance. */
+function whistle(dur, vol, delay, freq){
+  if(!audioCtx) return;
+  freq = freq || 3000;
+  vol = (vol === undefined) ? 0.7 : vol;
+  delay = delay || 0;
+  const t0 = audioCtx.currentTime + delay;
+
+  const osc = audioCtx.createOscillator();
+  osc.type = 'square';
+  osc.frequency.setValueAtTime(freq, t0);
+  osc.frequency.linearRampToValueAtTime(freq * 1.015, t0 + 0.03);
+
+  // LFO creates the characteristic warble/trill of a pea whistle
+  const lfo = audioCtx.createOscillator();
+  lfo.type = 'sine';
+  lfo.frequency.value = 24;
+  const lfoGain = audioCtx.createGain();
+  lfoGain.gain.value = freq * 0.045;
+  lfo.connect(lfoGain);
+  lfoGain.connect(osc.frequency);
+
+  const gain = audioCtx.createGain();
+  gain.gain.setValueAtTime(0.0001, t0);
+  gain.gain.linearRampToValueAtTime(vol, t0 + 0.01);
+  gain.gain.setValueAtTime(vol, t0 + Math.max(0.01, dur - 0.06));
+  gain.gain.exponentialRampToValueAtTime(0.0006, t0 + dur);
+
+  osc.connect(gain).connect(masterGain);
+  osc.start(t0);
+  osc.stop(t0 + dur + 0.05);
+  lfo.start(t0);
+  lfo.stop(t0 + dur + 0.05);
+
+  noiseBurst(dur, vol * 0.16, delay);
+}
+function playPhaseStart(type){
+  if(!soundOn) return;
+  if(type === 'work'){ whistle(0.5, 0.85, 0, 3100); }
+  else if(type === 'rest'){ whistle(0.16, 0.75, 0, 2900); whistle(0.16, 0.75, 0.22, 2900); }
+  else if(type === 'prepare'){ whistle(0.12, 0.5, 0, 2600); }
+}
+function playCountBeep(){
+  if(!soundOn) return;
+  whistle(0.09, 0.65, 0, 3300);
+}
+function playFinish(){
+  if(!soundOn) return;
+  whistle(0.16, 0.75, 0, 3000);
+  whistle(0.16, 0.75, 0.24, 3000);
+  whistle(0.32, 0.85, 0.48, 3000);
+}
+let soundOn = true;
+
+/* ============================================================
+   SEQUENCE GENERATORS
+============================================================ */
+function fmt(sec){
+  sec = Math.max(0, Math.round(sec));
+  const m = Math.floor(sec/60), s = sec%60;
+  return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');
+}
+function step(type,label,duration,extra){ return Object.assign({type,label,duration:Number(duration)||0}, extra||{}); }
+
+function genPrepare(sec){ return sec>0 ? [step('prepare','Preparati',sec)] : []; }
+
+const generators = {
+  intervalli(cfg){
+    const seq = [...genPrepare(cfg.prepare)];
+    for(let r=1;r<=cfg.rounds;r++){
+      seq.push(step('work',`Lavoro — Round ${r}/${cfg.rounds}`,cfg.work,{round:r}));
+      if(r<cfg.rounds || cfg.restFinale) seq.push(step('rest', r<cfg.rounds?`Riposo — Round ${r}/${cfg.rounds}`:'Riposo finale', cfg.rest));
+    }
+    return seq;
+  },
+  circuito(cfg){
+    const seq = [...genPrepare(cfg.prepare)];
+    for(let r=1;r<=cfg.rounds;r++){
+      for(let s=1;s<=cfg.stations;s++){
+        seq.push(step('work',`Giro ${r}/${cfg.rounds} — Stazione ${s}/${cfg.stations}`,cfg.work,{round:r,station:s}));
+        if(s<cfg.stations) seq.push(step('rest','Cambio stazione',cfg.restStation));
+      }
+      if(r<cfg.rounds) seq.push(step('rest',`Riposo tra i giri (${r}/${cfg.rounds})`,cfg.restRound));
+    }
+    return seq;
+  },
+  combattimento(cfg){
+    const seq = [...genPrepare(cfg.prepare)];
+    for(let r=1;r<=cfg.rounds;r++){
+      const corner = cfg.alternate ? (r%2===1?'Angolo Rosso attacca':'Angolo Blu attacca') : 'Combattimento';
+      seq.push(step('work',`Round ${r}/${cfg.rounds} — ${corner}`,cfg.roundTime,{round:r}));
+      if(r<cfg.rounds) seq.push(step('rest',`Riposo — Round ${r}/${cfg.rounds}`,cfg.restTime));
+    }
+    return seq;
+  },
+  piramide(cfg){
+    const times = [];
+    for(let i=0;i<cfg.steps;i++) times.push(cfg.base + i*cfg.increment);
+    if(cfg.upDown){
+      const down = [...times].slice(0,-1).reverse();
+      times.push(...down);
+    }
+    const seq = [...genPrepare(cfg.prepare)];
+    times.forEach((t,i)=>{
+      seq.push(step('work',`Piramide ${i+1}/${times.length} — ${fmt(t)}`,t,{idx:i}));
+      if(i<times.length-1) seq.push(step('rest','Riposo',cfg.rest));
+    });
+    return seq;
+  },
+  restpause(cfg){
+    const seq = [...genPrepare(cfg.prepare)];
+    for(let e=1;e<=cfg.exercises;e++){
+      for(let m=1;m<=cfg.miniSets;m++){
+        seq.push(step('work',`Esercizio ${e}/${cfg.exercises} — Serie ${m}/${cfg.miniSets}`,cfg.work,{ex:e,set:m}));
+        if(m<cfg.miniSets) seq.push(step('rest','Micro-riposo (rest-pause)',cfg.miniRest));
+      }
+      if(e<cfg.exercises) seq.push(step('rest',`Riposo tra esercizi (${e}/${cfg.exercises})`,cfg.longRest));
+    }
+    return seq;
+  },
+  personalizzato(cfg){
+    return cfg.steps.map(s=>step(s.type, s.label||labelFor(s.type), s.duration));
+  }
+};
+function labelFor(type){ return type==='work'?'Lavoro':type==='rest'?'Riposo':'Preparati'; }
+
+/* ============================================================
+   MODE DEFINITIONS (for config UI)
+============================================================ */
+const MODES = [
+  {id:'intervalli', name:'Intervalli'},
+  {id:'circuito', name:'Circuito'},
+  {id:'combattimento', name:'Combattimento'},
+  {id:'piramide', name:'Piramide'},
+  {id:'restpause', name:'Rest-Pause'},
+  {id:'personalizzato', name:'Personalizzato'},
+];
+let currentMode = 'intervalli';
+let customSteps = []; // for personalizzato builder
+
+const configCard = document.getElementById('configCard');
+const tabsEl = document.getElementById('tabs');
+
+function renderTabs(){
+  tabsEl.innerHTML = '';
+  MODES.forEach(m=>{
+    const b = document.createElement('button');
+    b.className = 'tab' + (m.id===currentMode?' active':'');
+    b.textContent = m.name;
+    b.onclick = ()=>{ currentMode = m.id; renderTabs(); renderConfig(); };
+    tabsEl.appendChild(b);
+  });
+}
+
+function field(id,label,value,opts){
+  opts = opts||{};
+  var minVal = (opts.min !== undefined) ? opts.min : 0;
+  var stepVal = (opts.step !== undefined) ? opts.step : 1;
+  return '<div class="field ' + (opts.span2?'span2':'') + '">' +
+    '<label for="' + id + '">' + label + '</label>' +
+    '<input type="number" id="' + id + '" value="' + value + '" min="' + minVal + '" step="' + stepVal + '">' +
+    '</div>';
+}
+function checkline(id,label,checked){
+  return `<label class="checkline"><input type="checkbox" id="${id}" ${checked?'checked':''}> ${label}</label>`;
+}
+
+function renderConfig(){
+  let html = '';
+  if(currentMode==='intervalli'){
+    html = `<h2>Intervalli semplici</h2>
+    <div class="grid">
+      ${field('i_prepare','Preparazione (s)',10)}
+      ${field('i_work','Lavoro (s)',40)}
+      ${field('i_rest','Riposo (s)',20)}
+      ${field('i_rounds','Round',8,{min:1})}
+      <div class="field span2">${checkline('i_restFinale','Aggiungi riposo dopo ultimo round',false)}</div>
+    </div>`;
+  } else if(currentMode==='circuito'){
+    html = `<h2>Circuito a stazioni</h2>
+    <div class="grid">
+      ${field('c_prepare','Preparazione (s)',10)}
+      ${field('c_stations','N. stazioni',6,{min:1})}
+      ${field('c_work','Lavoro per stazione (s)',40)}
+      ${field('c_restStation','Riposo tra stazioni (s)',15)}
+      ${field('c_restRound','Riposo tra giri (s)',60)}
+      ${field('c_rounds','N. giri',3,{min:1})}
+    </div>`;
+  } else if(currentMode==='combattimento'){
+    html = `<h2>Combattimento</h2>
+    <div class="grid">
+      ${field('f_prepare','Preparazione (s)',15)}
+      ${field('f_rounds','Round',5,{min:1})}
+      ${field('f_roundTime','Durata round (s)',180)}
+      ${field('f_restTime','Riposo tra round (s)',60)}
+      <div class="field span2">${checkline('f_alternate','Alterna angolo Rosso / Blu nel testo',true)}</div>
+    </div>`;
+  } else if(currentMode==='piramide'){
+    html = `<h2>Piramide</h2>
+    <div class="grid">
+      ${field('p_prepare','Preparazione (s)',10)}
+      ${field('p_base','Tempo base (s)',20)}
+      ${field('p_increment','Incremento per gradino (s)',10)}
+      ${field('p_steps','N. gradini (salita)',5,{min:1})}
+      ${field('p_rest','Riposo tra gradini (s)',20)}
+      <div class="field span2">${checkline('p_upDown','Salita e discesa (piramide completa)',true)}</div>
+    </div>`;
+  } else if(currentMode==='restpause'){
+    html = `<h2>Rest-Pause</h2>
+    <div class="grid">
+      ${field('r_prepare','Preparazione (s)',10)}
+      ${field('r_exercises','N. esercizi',4,{min:1})}
+      ${field('r_work','Durata sforzo (s)',15)}
+      ${field('r_miniSets','Mini-serie per esercizio',4,{min:1})}
+      ${field('r_miniRest','Micro-riposo (s)',15)}
+      ${field('r_longRest','Riposo tra esercizi (s)',90)}
+    </div>
+    <div class="hint">Metodo rest-pause: uno sforzo breve seguito da un micro-riposo, ripetuto per più mini-serie, poi un riposo più lungo prima dell'esercizio successivo.</div>`;
+  } else if(currentMode==='personalizzato'){
+    html = `<h2>Sequenza personalizzata</h2>
+    <div id="customRows"></div>
+    <div class="row" style="margin-top:8px;">
+      <button class="btn small" id="addStepBtn">+ Aggiungi step</button>
+    </div>
+    <div class="hint">Crea la tua sequenza esatta: aggiungi step di preparazione, lavoro o riposo con etichetta e durata, nell'ordine che vuoi.</div>`;
+  }
+  html += `<div class="row" style="margin-top:14px;"><button class="btn primary" id="genBtn">Genera sequenza</button>
+    <button class="btn small" id="testSoundBtn" type="button">🔊 Test fischietto</button>
+    ${checkline('soundToggle','Suoni attivi',true)}</div>`;
+  configCard.innerHTML = html;
+
+  if(currentMode==='personalizzato'){
+    renderCustomRows();
+    document.getElementById('addStepBtn').onclick = ()=>{
+      customSteps.push({type:'work', label:'', duration:30});
+      renderCustomRows();
+    };
+  }
+  document.getElementById('genBtn').onclick = onGenerate;
+  document.getElementById('soundToggle').onchange = (e)=>{ soundOn = e.target.checked; };
+  document.getElementById('testSoundBtn').onclick = ()=>{ ensureAudio(); whistle(0.5, 0.85, 0, 3100); };
+}
+
+function renderCustomRows(){
+  const wrap = document.getElementById('customRows');
+  if(!wrap) return;
+  wrap.innerHTML = '';
+  if(customSteps.length===0){
+    wrap.innerHTML = '<div class="hint">Nessuno step ancora. Aggiungine uno.</div>';
+    return;
+  }
+  customSteps.forEach((s,i)=>{
+    const row = document.createElement('div');
+    row.className = 'custom-row';
+    row.innerHTML = `
+      <input type="text" placeholder="Etichetta (es. Flessioni)" value="${s.label}" data-i="${i}" data-f="label">
+      <select data-i="${i}" data-f="type">
+        <option value="prepare" ${s.type==='prepare'?'selected':''}>Prep</option>
+        <option value="work" ${s.type==='work'?'selected':''}>Lavoro</option>
+        <option value="rest" ${s.type==='rest'?'selected':''}>Riposo</option>
+      </select>
+      <input type="number" min="1" value="${s.duration}" data-i="${i}" data-f="duration">
+      <div class="row" style="gap:4px;">
+        <button class="iconbtn" data-i="${i}" data-act="up">↑</button>
+        <button class="iconbtn" data-i="${i}" data-act="down">↓</button>
+        <button class="iconbtn" data-i="${i}" data-act="del">✕</button>
+      </div>`;
+    wrap.appendChild(row);
+  });
+  wrap.querySelectorAll('input,select').forEach(el=>{
+    el.onchange = (e)=>{
+      const i = +e.target.dataset.i, f = e.target.dataset.f;
+      customSteps[i][f] = f==='duration' ? Number(e.target.value) : e.target.value;
+    };
+  });
+  wrap.querySelectorAll('.iconbtn').forEach(el=>{
+    el.onclick = (e)=>{
+      const i = +e.target.dataset.i, act = e.target.dataset.act;
+      if(act==='up' && i>0){ [customSteps[i-1],customSteps[i]]=[customSteps[i],customSteps[i-1]]; }
+      if(act==='down' && i<customSteps.length-1){ [customSteps[i+1],customSteps[i]]=[customSteps[i],customSteps[i+1]]; }
+      if(act==='del'){ customSteps.splice(i,1); }
+      renderCustomRows();
+    };
+  });
+}
+
+function collectConfig(){
+  const v = id => Number(document.getElementById(id).value);
+  const c = id => document.getElementById(id).checked;
+  switch(currentMode){
+    case 'intervalli': return {prepare:v('i_prepare'), work:v('i_work'), rest:v('i_rest'), rounds:v('i_rounds'), restFinale:c('i_restFinale')};
+    case 'circuito': return {prepare:v('c_prepare'), stations:v('c_stations'), work:v('c_work'), restStation:v('c_restStation'), restRound:v('c_restRound'), rounds:v('c_rounds')};
+    case 'combattimento': return {prepare:v('f_prepare'), rounds:v('f_rounds'), roundTime:v('f_roundTime'), restTime:v('f_restTime'), alternate:c('f_alternate')};
+    case 'piramide': return {prepare:v('p_prepare'), base:v('p_base'), increment:v('p_increment'), steps:v('p_steps'), rest:v('p_rest'), upDown:c('p_upDown')};
+    case 'restpause': return {prepare:v('r_prepare'), exercises:v('r_exercises'), work:v('r_work'), miniSets:v('r_miniSets'), miniRest:v('r_miniRest'), longRest:v('r_longRest')};
+    case 'personalizzato': return {steps:customSteps};
+  }
+}
+
+function onGenerate(){
+  const cfg = collectConfig();
+  sequence = generators[currentMode](cfg);
+  resetEngine();
+  renderSeqList();
+  document.getElementById('playBtn').disabled = sequence.length===0;
+}
+
+/* ============================================================
+   TIMER ENGINE
+============================================================ */
+let sequence = [];
+let currentIndex = 0;
+let remaining = 0;
+let running = false;
+let paused = false;
+let lastTick = 0;
+let lastDisplayedSecond = null;
+let intervalHandle = null;
+
+const phasePill = document.getElementById('phasePill');
+const bigTime = document.getElementById('bigTime');
+const subLabel = document.getElementById('subLabel');
+const stepInfo = document.getElementById('stepInfo');
+const nextInfo = document.getElementById('nextInfo');
+const ringBg = document.getElementById('ringBg');
+const playBtn = document.getElementById('playBtn');
+
+function colorFor(type){
+  return type==='work' ? getCssVar('--red') : type==='rest' ? getCssVar('--blue') : getCssVar('--gold');
+}
+function getCssVar(name){ return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+
+function resetEngine(){
+  running = false; paused = false;
+  currentIndex = 0;
+  remaining = sequence.length ? sequence[0].duration : 0;
+  lastDisplayedSecond = null;
+  clearInterval(intervalHandle);
+  playBtn.textContent = 'Avvia';
+  playBtn.classList.remove('paused');
+  render();
+}
+
+function startEngine(){
+  if(sequence.length===0) return;
+  ensureAudio();
+  running = true; paused = false;
+  lastTick = Date.now();
+  lastDisplayedSecond = null;
+  playPhaseStart(sequence[currentIndex].type);
+  playBtn.textContent = 'Pausa';
+  playBtn.classList.remove('paused');
+  clearInterval(intervalHandle);
+  intervalHandle = setInterval(tick, 100);
+  render();
+}
+function togglePause(){
+  if(!running) return;
+  paused = !paused;
+  if(!paused) lastTick = Date.now();
+  playBtn.textContent = paused ? 'Riprendi' : 'Pausa';
+  playBtn.classList.toggle('paused', paused);
+}
+function tick(){
+  if(!running || paused) return;
+  const now = Date.now();
+  const dt = (now - lastTick)/1000;
+  lastTick = now;
+  remaining -= dt;
+  if(remaining <= 0){
+    advanceStep();
+    return;
+  }
+  const displaySec = Math.ceil(remaining - 0.001);
+  if(displaySec !== lastDisplayedSecond){
+    lastDisplayedSecond = displaySec;
+    if(displaySec>=1 && displaySec<=3) playCountBeep();
+  }
+  render();
+}
+function advanceStep(){
+  currentIndex++;
+  if(currentIndex >= sequence.length){
+    finishSession();
+    return;
+  }
+  remaining = sequence[currentIndex].duration;
+  lastDisplayedSecond = null;
+  playPhaseStart(sequence[currentIndex].type);
+  render();
+}
+function finishSession(){
+  running = false; paused = false;
+  clearInterval(intervalHandle);
+  playFinish();
+  phasePill.textContent = 'FATTO 🏁';
+  phasePill.className = 'phase-pill done';
+  bigTime.textContent = '00:00';
+  subLabel.textContent = 'Sessione completata';
+  playBtn.textContent = 'Avvia';
+  ringBg.style.setProperty('--pct', 100);
+  renderSeqList();
+  renderBigView();
+}
+function manualStep(dir){
+  if(sequence.length===0) return;
+  currentIndex = Math.min(sequence.length-1, Math.max(0, currentIndex+dir));
+  remaining = sequence[currentIndex].duration;
+  lastDisplayedSecond = null;
+  if(running) playPhaseStart(sequence[currentIndex].type);
+  render();
+}
+
+function render(){
+  if(sequence.length===0){
+    phasePill.textContent = 'PRONTO';
+    phasePill.className = 'phase-pill';
+    bigTime.textContent = '00:00';
+    subLabel.textContent = 'Genera una sequenza per iniziare';
+    stepInfo.textContent = '0/0';
+    nextInfo.textContent = '—';
+    ringBg.style.setProperty('--pct', 0);
+    renderBigView();
+    return;
+  }
+  const s = sequence[currentIndex];
+  const label = {work:'LAVORO', rest:'RIPOSO', prepare:'PREPARATI'}[s.type];
+  phasePill.textContent = label;
+  phasePill.className = 'phase-pill ' + s.type;
+  bigTime.textContent = fmt(remaining);
+  subLabel.textContent = s.label;
+  stepInfo.textContent = `${currentIndex+1}/${sequence.length}`;
+  const nxt = sequence[currentIndex+1];
+  nextInfo.textContent = nxt ? `${labelFor(nxt.type)} ${fmt(nxt.duration)}` : 'Fine';
+  const pct = s.duration>0 ? Math.max(0, Math.min(100, (1 - remaining/s.duration)*100)) : 0;
+  ringBg.style.setProperty('--pct', pct);
+  ringBg.style.setProperty('--ring-color', colorFor(s.type));
+  renderSeqList();
+  renderBigView();
+}
+
+/* ---------- Big / distance view ---------- */
+const bigView = document.getElementById('bigView');
+const bvPhase = document.getElementById('bvPhase');
+const bvTime = document.getElementById('bvTime');
+const bvSub = document.getElementById('bvSub');
+const bvMeta = document.getElementById('bvMeta');
+
+function renderBigView(){
+  if(!bigView || bigView.classList.contains('hidden')) return;
+  bigView.classList.remove('phase-work','phase-rest','phase-prepare','phase-done','flash');
+  if(sequence.length === 0){
+    bvPhase.textContent = 'PRONTO';
+    bvTime.textContent = '00:00';
+    bvSub.textContent = 'Genera una sequenza per iniziare';
+    bvMeta.textContent = 'Step 0/0';
+    return;
+  }
+  if(currentIndex >= sequence.length){
+    bigView.classList.add('phase-done');
+    bvPhase.textContent = 'FATTO 🏁';
+    bvTime.textContent = '00:00';
+    bvSub.textContent = 'Sessione completata';
+    bvMeta.textContent = `${sequence.length}/${sequence.length} step completati`;
+    return;
+  }
+  const s = sequence[currentIndex];
+  const label = {work:'LAVORO', rest:'RIPOSO', prepare:'PREPARATI'}[s.type];
+  bigView.classList.add('phase-' + s.type);
+  const flooredRemaining = Math.ceil(remaining - 0.001);
+  if(running && !paused && flooredRemaining <= 3 && flooredRemaining >= 1){
+    bigView.classList.add('flash');
+  }
+  bvPhase.textContent = label;
+  bvTime.textContent = fmt(remaining);
+  bvSub.textContent = s.label;
+  const nxt = sequence[currentIndex+1];
+  bvMeta.textContent = `Step ${currentIndex+1}/${sequence.length} · Prossimo ${nxt ? (labelFor(nxt.type)+' '+fmt(nxt.duration)) : 'Fine'}`;
+}
+
+async function enterBigView(){
+  ensureAudio();
+  bigView.classList.remove('hidden');
+  document.body.style.overflow = 'hidden';
+  try{
+    if(document.documentElement.requestFullscreen){
+      await document.documentElement.requestFullscreen();
+    }else if(document.documentElement.webkitRequestFullscreen){
+      document.documentElement.webkitRequestFullscreen();
+    }
+  }catch(e){ console.warn('Fullscreen non disponibile:', e); }
+  try{
+    if(screen.orientation && screen.orientation.lock){
+      await screen.orientation.lock('landscape');
+    }
+  }catch(e){ console.warn('Blocco orientamento non disponibile:', e); }
+  renderBigView();
+}
+function exitBigView(){
+  bigView.classList.add('hidden');
+  document.body.style.overflow = '';
+  try{ if(document.fullscreenElement && document.exitFullscreen){ document.exitFullscreen(); } }catch(e){}
+  try{ if(screen.orientation && screen.orientation.unlock){ screen.orientation.unlock(); } }catch(e){}
+}
+
+function renderSeqList(){
+  const wrap = document.getElementById('seqList');
+  document.getElementById('seqCount').textContent = sequence.length;
+  const total = sequence.reduce((a,s)=>a+s.duration,0);
+  document.getElementById('seqTotal').textContent = fmt(total);
+  if(sequence.length===0){
+    wrap.innerHTML = '<div class="hint">Nessuna sequenza generata.</div>';
+    return;
+  }
+  wrap.innerHTML = sequence.map((s,i)=>`
+    <div class="seq-item ${s.type} ${i===currentIndex?'current':''}">
+      <div class="dot"></div>
+      <div class="lbl">${s.label}</div>
+      <div class="dur">${fmt(s.duration)}</div>
+    </div>`).join('');
+  const cur = wrap.querySelector('.current');
+  if(cur) cur.scrollIntoView({block:'nearest'});
+}
+
+/* ============================================================
+   PRESETS (persistent storage)
+============================================================ */
+function storageAvailable(){
+  return typeof window.storage !== 'undefined' && window.storage !== null;
+}
+function localStorageAvailable(){
+  try{
+    const testKey = '__tatami_test__';
+    window.localStorage.setItem(testKey, '1');
+    window.localStorage.removeItem(testKey);
+    return true;
+  }catch(e){ return false; }
+}
+
+const PRESETS_KEY = 'presets';
+
+async function getAllPresets(){
+  if(storageAvailable()){
+    try{
+      const r = await window.storage.get(PRESETS_KEY, false);
+      if(r && r.value){
+        const arr = JSON.parse(r.value);
+        return Array.isArray(arr) ? arr : [];
+      }
+      return [];
+    }catch(e){
+      // Key does not exist yet in platform storage — treat as empty.
+      return [];
+    }
+  }
+  if(localStorageAvailable()){
+    try{
+      const raw = window.localStorage.getItem(PRESETS_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    }catch(e){ return []; }
+  }
+  return [];
+}
+async function setAllPresets(arr){
+  if(storageAvailable()){
+    const result = await window.storage.set(PRESETS_KEY, JSON.stringify(arr), false);
+    if(!result){ throw new Error('Nessuna conferma dal salvataggio'); }
+    return;
+  }
+  if(localStorageAvailable()){
+    window.localStorage.setItem(PRESETS_KEY, JSON.stringify(arr));
+    return;
+  }
+  throw new Error('Nessun sistema di salvataggio disponibile in questo browser');
+}
+function anyStorageAvailable(){
+  return storageAvailable() || localStorageAvailable();
+}
+
+async function savePreset(){
+  const nameInput = document.getElementById('presetName');
+  const name = nameInput ? nameInput.value.trim() : '';
+  if(!name){ alert('Dai un nome al preset prima di salvarlo.'); return; }
+  if(!anyStorageAvailable()){
+    alert('Il salvataggio dei preset non è disponibile in questo browser (potrebbe essere in modalità privata/incognito). Puoi comunque generare e avviare la sequenza normalmente.');
+    return;
+  }
+  const cfg = collectConfig();
+  const entry = { id: 'p' + Date.now(), name: name, mode: currentMode, cfg: cfg, createdAt: Date.now() };
+  try{
+    const list = await getAllPresets();
+    list.push(entry);
+    await setAllPresets(list);
+    nameInput.value = '';
+    renderPresetList();
+  }catch(err){
+    console.error('savePreset error:', err);
+    alert('Non sono riuscito a salvare il preset. Riprova.');
+  }
+}
+
+async function deletePreset(id){
+  try{
+    const list = await getAllPresets();
+    const filtered = list.filter(function(p){ return p.id !== id; });
+    await setAllPresets(filtered);
+  }catch(err){
+    console.error('deletePreset error:', err);
+  }
+  renderPresetList();
+}
+
+async function renderPresetList(){
+  const listEl = document.getElementById('presetList');
+  if(!listEl) return;
+  if(!anyStorageAvailable()){
+    listEl.innerHTML = '<div class="hint">Il salvataggio dei preset non è disponibile in questo browser (l\'app funziona comunque senza).</div>';
+    return;
+  }
+  listEl.innerHTML = '<div class="hint">Caricamento preset…</div>';
+  try{
+    const list = await getAllPresets();
+    if(list.length === 0){ listEl.innerHTML = '<div class="hint">Nessun preset salvato.</div>'; return; }
+    const sorted = list.slice().sort(function(a,b){ return (b.createdAt||0) - (a.createdAt||0); });
+    listEl.innerHTML = sorted.map(function(p){
+      return '<div class="preset-row">' +
+        '<div class="name">' + escapeHtml(p.name || 'Senza nome') + '</div>' +
+        '<div class="tag">' + escapeHtml(p.mode || '') + '</div>' +
+        '<button class="btn small" data-load="' + p.id + '">Carica</button>' +
+        '<button class="iconbtn" data-del="' + p.id + '">✕</button>' +
+      '</div>';
+    }).join('');
+    const loadBtns = listEl.querySelectorAll('[data-load]');
+    for(let i=0;i<loadBtns.length;i++){
+      loadBtns[i].onclick = function(e){
+        const match = sorted.find(function(x){ return x.id === e.target.dataset.load; });
+        if(match) applyPreset(match);
+      };
+    }
+    const delBtns = listEl.querySelectorAll('[data-del]');
+    for(let i=0;i<delBtns.length;i++){
+      delBtns[i].onclick = function(e){ deletePreset(e.target.dataset.del); };
+    }
+  }catch(err){
+    console.error('renderPresetList error:', err);
+    listEl.innerHTML = '<div class="hint">Impossibile caricare i preset salvati al momento.</div>';
+  }
+}
+function escapeHtml(str){
+  return String(str).replace(/[&<>"']/g, function(ch){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch];
+  });
+}
+function applyPreset(data){
+  currentMode = data.mode;
+  renderTabs();
+  renderConfig();
+  requestAnimationFrame(()=>{
+    if(data.mode==='personalizzato'){
+      customSteps = data.cfg.steps || [];
+      renderCustomRows();
+    } else {
+      const setters = {
+        intervalli: {i_prepare:'prepare', i_work:'work', i_rest:'rest', i_rounds:'rounds'},
+        circuito: {c_prepare:'prepare', c_stations:'stations', c_work:'work', c_restStation:'restStation', c_restRound:'restRound', c_rounds:'rounds'},
+        combattimento: {f_prepare:'prepare', f_rounds:'rounds', f_roundTime:'roundTime', f_restTime:'restTime'},
+        piramide: {p_prepare:'prepare', p_base:'base', p_increment:'increment', p_steps:'steps', p_rest:'rest'},
+        restpause: {r_prepare:'prepare', r_exercises:'exercises', r_work:'work', r_miniSets:'miniSets', r_miniRest:'miniRest', r_longRest:'longRest'},
+      };
+      const map = setters[data.mode] || {};
+      Object.entries(map).forEach(([elId,cfgKey])=>{
+        const el = document.getElementById(elId);
+        if(el && data.cfg[cfgKey]!==undefined) el.value = data.cfg[cfgKey];
+      });
+      const checks = {
+        i_restFinale:'restFinale', f_alternate:'alternate', p_upDown:'upDown'
+      };
+      Object.entries(checks).forEach(([elId,cfgKey])=>{
+        const el = document.getElementById(elId);
+        if(el && data.cfg[cfgKey]!==undefined) el.checked = data.cfg[cfgKey];
+      });
+    }
+    onGenerate();
+  });
+}
+
+/* ============================================================
+   WIRE UP
+============================================================ */
+function showFatalError(msg){
+  const wrap = document.querySelector('.wrap');
+  if(!wrap) return;
+  const box = document.createElement('div');
+  box.className = 'card';
+  box.style.borderColor = 'var(--red)';
+  box.innerHTML = '<h2 style="color:var(--red)">Errore</h2><div class="hint">' + escapeHtml(msg) + '</div>';
+  wrap.prepend(box);
+}
+window.addEventListener('error', function(e){
+  console.error('Global error:', e.error || e.message);
+});
+
+try{
+  document.getElementById('savePresetBtn').onclick = savePreset;
+  document.getElementById('playBtn').onclick = function(){
+    if(!running) startEngine();
+    else togglePause();
+  };
+  document.getElementById('prevBtn').onclick = function(){ manualStep(-1); };
+  document.getElementById('nextBtn').onclick = function(){ manualStep(1); };
+  document.getElementById('resetBtn').onclick = resetEngine;
+  document.getElementById('bigViewBtn').onclick = enterBigView;
+  document.getElementById('exitBigViewBtn').onclick = exitBigView;
+
+  renderTabs();
+  renderConfig();
+  render();
+  renderPresetList();
+}catch(err){
+  console.error('Startup error:', err);
+  showFatalError('Qualcosa è andato storto all\'avvio: ' + (err && err.message ? err.message : err));
+}
+</script>
+</body>
+</html>
