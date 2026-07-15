@@ -20,6 +20,8 @@
     --blue: #2f6fbd;
     --blue-dim: #22456f;
     --gold: #d8a93d;
+    --green: #38a862;
+    --green-dim: #205c37;
     --font-display: 'JetBrains Mono', monospace;
     --font-body: 'Manrope', sans-serif;
   }
@@ -116,6 +118,7 @@
   }
   .phase-pill.work{background:var(--red-dim);color:#ffd9d0;border-color:var(--red);}
   .phase-pill.rest{background:var(--blue-dim);color:#d3e6ff;border-color:var(--blue);}
+  .phase-pill.active{background:var(--green-dim);color:#d9ffe6;border-color:var(--green);}
   .phase-pill.prepare{background:#4a3c14;color:#ffe9b0;border-color:var(--gold);}
   .phase-pill.done{background:#204a33;color:#c9f5da;border-color:#3fae72;}
 
@@ -151,6 +154,7 @@
   .seq-item .dot{width:9px;height:9px;border-radius:50%;flex:none;}
   .seq-item.work .dot{background:var(--red);}
   .seq-item.rest .dot{background:var(--blue);}
+  .seq-item.active .dot{background:var(--green);}
   .seq-item.prepare .dot{background:var(--gold);}
   .seq-item .lbl{flex:1;color:var(--ink-dim);}
   .seq-item .dur{font-family:var(--font-display);color:var(--ink);}
@@ -177,6 +181,7 @@
   .big-view.hidden{display:none;}
   .big-view.phase-work{background:var(--red-dim);}
   .big-view.phase-rest{background:var(--blue-dim);}
+  .big-view.phase-active{background:var(--green-dim);}
   .big-view.phase-prepare{background:#4a3c14;}
   .big-view.phase-done{background:#153f2a;}
   .big-view.flash{animation:bvflash 0.55s ease-in-out infinite;}
@@ -394,6 +399,7 @@ function playPhaseStart(type){
   if(!soundOn) return;
   if(type === 'work'){ whistle(0.5, 0.85, 0, 3100); }
   else if(type === 'rest'){ whistle(0.16, 0.75, 0, 2900); whistle(0.16, 0.75, 0.22, 2900); }
+  else if(type === 'active'){ whistle(0.24, 0.6, 0, 2750); }
   else if(type === 'prepare'){ whistle(0.12, 0.5, 0, 2600); }
 }
 function playCountBeep(){
@@ -440,6 +446,19 @@ const generators = {
     }
     return seq;
   },
+  recuperi(cfg){
+    const seq = [...genPrepare(cfg.prepare)];
+    for(let r=1;r<=cfg.rounds;r++){
+      for(let s=1;s<=cfg.stations;s++){
+        seq.push(step('work',`Giro ${r}/${cfg.rounds} — Stazione ${s}/${cfg.stations} · Lavoro 1`,cfg.work1,{round:r,station:s,part:1}));
+        seq.push(step('active',`Stazione ${s}/${cfg.stations} · Recupero attivo`,cfg.activeRecovery,{round:r,station:s}));
+        seq.push(step('work',`Giro ${r}/${cfg.rounds} — Stazione ${s}/${cfg.stations} · Lavoro 2`,cfg.work2,{round:r,station:s,part:2}));
+        if(s<cfg.stations) seq.push(step('rest','Cambio stazione',cfg.restStation));
+      }
+      if(r<cfg.rounds) seq.push(step('rest',`Riposo tra i giri (${r}/${cfg.rounds})`,cfg.restRound));
+    }
+    return seq;
+  },
   combattimento(cfg){
     const seq = [...genPrepare(cfg.prepare)];
     for(let r=1;r<=cfg.rounds;r++){
@@ -450,11 +469,18 @@ const generators = {
     return seq;
   },
   piramide(cfg){
-    const times = [];
-    for(let i=0;i<cfg.steps;i++) times.push(cfg.base + i*cfg.increment);
-    if(cfg.upDown){
-      const down = [...times].slice(0,-1).reverse();
-      times.push(...down);
+    const ascending = [];
+    for(let i=0;i<cfg.steps;i++) ascending.push(cfg.base + i*cfg.increment);
+    let direction = cfg.direction;
+    if(direction === undefined){ direction = cfg.upDown ? 'updown' : 'up'; } // back-compat with older presets
+    let times;
+    if(direction === 'down'){
+      times = [...ascending].reverse();
+    } else if(direction === 'updown'){
+      const down = [...ascending].slice(0,-1).reverse();
+      times = [...ascending, ...down];
+    } else {
+      times = ascending;
     }
     const seq = [...genPrepare(cfg.prepare)];
     times.forEach((t,i)=>{
@@ -478,7 +504,12 @@ const generators = {
     return cfg.steps.map(s=>step(s.type, s.label||labelFor(s.type), s.duration));
   }
 };
-function labelFor(type){ return type==='work'?'Lavoro':type==='rest'?'Riposo':'Preparati'; }
+function labelFor(type){
+  if(type==='work') return 'Lavoro';
+  if(type==='rest') return 'Riposo';
+  if(type==='active') return 'Recupero attivo';
+  return 'Preparati';
+}
 
 /* ============================================================
    MODE DEFINITIONS (for config UI)
@@ -486,6 +517,7 @@ function labelFor(type){ return type==='work'?'Lavoro':type==='rest'?'Riposo':'P
 const MODES = [
   {id:'intervalli', name:'Intervalli'},
   {id:'circuito', name:'Circuito'},
+  {id:'recuperi', name:'Recuperi Attivi'},
   {id:'combattimento', name:'Combattimento'},
   {id:'piramide', name:'Piramide'},
   {id:'restpause', name:'Rest-Pause'},
@@ -520,6 +552,16 @@ function field(id,label,value,opts){
 function checkline(id,label,checked){
   return `<label class="checkline"><input type="checkbox" id="${id}" ${checked?'checked':''}> ${label}</label>`;
 }
+function selectField(id,label,options,selectedValue,opts){
+  opts = opts||{};
+  var optsHtml = options.map(function(o){
+    return '<option value="' + o.value + '"' + (o.value===selectedValue?' selected':'') + '>' + o.label + '</option>';
+  }).join('');
+  return '<div class="field ' + (opts.span2?'span2':'') + '">' +
+    '<label for="' + id + '">' + label + '</label>' +
+    '<select id="' + id + '">' + optsHtml + '</select>' +
+    '</div>';
+}
 
 function renderConfig(){
   let html = '';
@@ -542,6 +584,19 @@ function renderConfig(){
       ${field('c_restRound','Riposo tra giri (s)',60)}
       ${field('c_rounds','N. giri',3,{min:1})}
     </div>`;
+  } else if(currentMode==='recuperi'){
+    html = `<h2>Recuperi attivi (a stazioni)</h2>
+    <div class="grid">
+      ${field('a_prepare','Preparazione (s)',10)}
+      ${field('a_stations','N. stazioni',6,{min:1})}
+      ${field('a_work1','Lavoro 1 (s)',30)}
+      ${field('a_active','Recupero attivo (s)',20)}
+      ${field('a_work2','Lavoro 2 (s)',30)}
+      ${field('a_restStation','Cambio stazione (s)',15)}
+      ${field('a_restRound','Riposo tra giri (s)',60)}
+      ${field('a_rounds','N. giri',3,{min:1})}
+    </div>
+    <div class="hint">Ogni stazione è composta da: Lavoro 1 → Recupero attivo → Lavoro 2. Dopo ogni stazione c'è una pausa di cambio stazione prima di passare alla successiva.</div>`;
   } else if(currentMode==='combattimento'){
     html = `<h2>Combattimento</h2>
     <div class="grid">
@@ -557,9 +612,13 @@ function renderConfig(){
       ${field('p_prepare','Preparazione (s)',10)}
       ${field('p_base','Tempo base (s)',20)}
       ${field('p_increment','Incremento per gradino (s)',10)}
-      ${field('p_steps','N. gradini (salita)',5,{min:1})}
+      ${field('p_steps','N. gradini',5,{min:1})}
       ${field('p_rest','Riposo tra gradini (s)',20)}
-      <div class="field span2">${checkline('p_upDown','Salita e discesa (piramide completa)',true)}</div>
+      ${selectField('p_direction','Direzione',[
+        {value:'up',label:'Solo salita'},
+        {value:'down',label:'Solo discesa'},
+        {value:'updown',label:'Salita e discesa (completa)'}
+      ],'updown',{span2:true})}
     </div>`;
   } else if(currentMode==='restpause'){
     html = `<h2>Rest-Pause</h2>
@@ -613,6 +672,7 @@ function renderCustomRows(){
       <select data-i="${i}" data-f="type">
         <option value="prepare" ${s.type==='prepare'?'selected':''}>Prep</option>
         <option value="work" ${s.type==='work'?'selected':''}>Lavoro</option>
+        <option value="active" ${s.type==='active'?'selected':''}>Recupero attivo</option>
         <option value="rest" ${s.type==='rest'?'selected':''}>Riposo</option>
       </select>
       <input type="number" min="1" value="${s.duration}" data-i="${i}" data-f="duration">
@@ -643,11 +703,13 @@ function renderCustomRows(){
 function collectConfig(){
   const v = id => Number(document.getElementById(id).value);
   const c = id => document.getElementById(id).checked;
+  const sel = id => document.getElementById(id).value;
   switch(currentMode){
     case 'intervalli': return {prepare:v('i_prepare'), work:v('i_work'), rest:v('i_rest'), rounds:v('i_rounds'), restFinale:c('i_restFinale')};
     case 'circuito': return {prepare:v('c_prepare'), stations:v('c_stations'), work:v('c_work'), restStation:v('c_restStation'), restRound:v('c_restRound'), rounds:v('c_rounds')};
+    case 'recuperi': return {prepare:v('a_prepare'), stations:v('a_stations'), work1:v('a_work1'), activeRecovery:v('a_active'), work2:v('a_work2'), restStation:v('a_restStation'), restRound:v('a_restRound'), rounds:v('a_rounds')};
     case 'combattimento': return {prepare:v('f_prepare'), rounds:v('f_rounds'), roundTime:v('f_roundTime'), restTime:v('f_restTime'), alternate:c('f_alternate')};
-    case 'piramide': return {prepare:v('p_prepare'), base:v('p_base'), increment:v('p_increment'), steps:v('p_steps'), rest:v('p_rest'), upDown:c('p_upDown')};
+    case 'piramide': return {prepare:v('p_prepare'), base:v('p_base'), increment:v('p_increment'), steps:v('p_steps'), rest:v('p_rest'), direction:sel('p_direction')};
     case 'restpause': return {prepare:v('r_prepare'), exercises:v('r_exercises'), work:v('r_work'), miniSets:v('r_miniSets'), miniRest:v('r_miniRest'), longRest:v('r_longRest')};
     case 'personalizzato': return {steps:customSteps};
   }
@@ -682,7 +744,10 @@ const ringBg = document.getElementById('ringBg');
 const playBtn = document.getElementById('playBtn');
 
 function colorFor(type){
-  return type==='work' ? getCssVar('--red') : type==='rest' ? getCssVar('--blue') : getCssVar('--gold');
+  if(type==='work') return getCssVar('--red');
+  if(type==='rest') return getCssVar('--blue');
+  if(type==='active') return getCssVar('--green');
+  return getCssVar('--gold');
 }
 function getCssVar(name){ return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
 
@@ -780,7 +845,7 @@ function render(){
     return;
   }
   const s = sequence[currentIndex];
-  const label = {work:'LAVORO', rest:'RIPOSO', prepare:'PREPARATI'}[s.type];
+  const label = {work:'LAVORO', rest:'RIPOSO', active:'RECUPERO ATTIVO', prepare:'PREPARATI'}[s.type];
   phasePill.textContent = label;
   phasePill.className = 'phase-pill ' + s.type;
   bigTime.textContent = fmt(remaining);
@@ -821,7 +886,7 @@ function renderBigView(){
     return;
   }
   const s = sequence[currentIndex];
-  const label = {work:'LAVORO', rest:'RIPOSO', prepare:'PREPARATI'}[s.type];
+  const label = {work:'LAVORO', rest:'RIPOSO', active:'RECUPERO ATTIVO', prepare:'PREPARATI'}[s.type];
   bigView.classList.add('phase-' + s.type);
   const flooredRemaining = Math.ceil(remaining - 0.001);
   if(running && !paused && flooredRemaining <= 3 && flooredRemaining >= 1){
@@ -1020,6 +1085,7 @@ function applyPreset(data){
       const setters = {
         intervalli: {i_prepare:'prepare', i_work:'work', i_rest:'rest', i_rounds:'rounds'},
         circuito: {c_prepare:'prepare', c_stations:'stations', c_work:'work', c_restStation:'restStation', c_restRound:'restRound', c_rounds:'rounds'},
+        recuperi: {a_prepare:'prepare', a_stations:'stations', a_work1:'work1', a_active:'activeRecovery', a_work2:'work2', a_restStation:'restStation', a_restRound:'restRound', a_rounds:'rounds'},
         combattimento: {f_prepare:'prepare', f_rounds:'rounds', f_roundTime:'roundTime', f_restTime:'restTime'},
         piramide: {p_prepare:'prepare', p_base:'base', p_increment:'increment', p_steps:'steps', p_rest:'rest'},
         restpause: {r_prepare:'prepare', r_exercises:'exercises', r_work:'work', r_miniSets:'miniSets', r_miniRest:'miniRest', r_longRest:'longRest'},
@@ -1030,12 +1096,20 @@ function applyPreset(data){
         if(el && data.cfg[cfgKey]!==undefined) el.value = data.cfg[cfgKey];
       });
       const checks = {
-        i_restFinale:'restFinale', f_alternate:'alternate', p_upDown:'upDown'
+        i_restFinale:'restFinale', f_alternate:'alternate'
       };
       Object.entries(checks).forEach(([elId,cfgKey])=>{
         const el = document.getElementById(elId);
         if(el && data.cfg[cfgKey]!==undefined) el.checked = data.cfg[cfgKey];
       });
+      if(data.mode === 'piramide'){
+        const dirEl = document.getElementById('p_direction');
+        if(dirEl){
+          let dir = data.cfg.direction;
+          if(dir === undefined){ dir = data.cfg.upDown ? 'updown' : 'up'; } // back-compat with older presets
+          dirEl.value = dir;
+        }
+      }
     }
     onGenerate();
   });
